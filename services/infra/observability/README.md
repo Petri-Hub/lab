@@ -1,13 +1,13 @@
 # Resource observability
 
-This stack records up to 90 days of host and Docker resource usage so the lab's
+This stack records up to 180 days of host and Docker resource usage so the lab's
 container limits can be sized from measured peaks instead of estimates. It
 collects all Docker containers automatically, including infrastructure,
 applications, and sandboxes; no monitored workload needs to be changed.
 
 ## Components
 
-- **Prometheus** retains the metrics for up to 90 days, with a 16 GB persistent
+- **Prometheus** retains the metrics for up to 180 days, with a 16 GB persistent
   block-storage cap.
 - **cAdvisor** exposes per-container CPU, memory, network, filesystem, and
   resource-limit metrics.
@@ -36,7 +36,7 @@ published at `127.0.0.1:48080` and node_exporter binds to `127.0.0.1:9100`.
 
 Keep the stack running through normal activity, backup schedules, game
 sessions, and representative Zomboid testing. Prometheus automatically removes
-the oldest samples after 90 days or when its persistent blocks reach 16 GB,
+the oldest samples after 180 days or when its persistent blocks reach 16 GB,
 whichever comes first. To stop only the observability stack when the window is
 complete:
 
