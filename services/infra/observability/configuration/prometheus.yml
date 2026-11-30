@@ -5,7 +5,7 @@ global:
 storage:
   tsdb:
     retention:
-      time: 90d
+      time: 180d
       size: 16GB
 
 scrape_configs:
