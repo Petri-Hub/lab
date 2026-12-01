@@ -29,6 +29,18 @@ resource "cloudflare_dns_record" "tunnel" {
   ttl      = 1
 }
 
+# The blog is hosted on Vercel, outside the tunnel. It must stay DNS-only
+# (proxied = false): the zone's SSL mode is "flexible", so proxying would make
+# Cloudflare reach Vercel over HTTP and trigger an HTTPS redirect loop.
+resource "cloudflare_dns_record" "blog" {
+  zone_id = var.cloudflare_zone_id
+  name    = "blog.${var.domain}"
+  type    = "CNAME"
+  content = "ce294fbab8a0c9de.vercel-dns-017.com"
+  proxied = false
+  ttl     = 1
+}
+
 resource "cloudflare_zone_setting" "ssl" {
   zone_id    = var.cloudflare_zone_id
   setting_id = "ssl"
