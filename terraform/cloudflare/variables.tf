@@ -37,6 +37,19 @@ variable "services" {
   }))
 }
 
+variable "subdomains" {
+  description = "DNS records for hosts outside the tunnel, such as sites hosted on Vercel"
+  default     = []
+  type = list(object({
+    name    = string
+    content = string
+    type    = optional(string, "CNAME")
+    # Keep false for hosts that serve their own TLS: the zone's SSL mode is
+    # "flexible", so proxying them would loop on HTTPS redirects.
+    proxied = optional(bool, false)
+  }))
+}
+
 variable "authorized_emails" {
   description = "List of authorized email addresses for Cloudflare Access"
   type        = list(string)

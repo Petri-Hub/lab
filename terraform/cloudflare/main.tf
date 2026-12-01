@@ -29,6 +29,18 @@ resource "cloudflare_dns_record" "tunnel" {
   ttl      = 1
 }
 
+# Records for hosts that live outside the tunnel (e.g. Vercel). They get no
+# tunnel ingress rule and no Access policy.
+resource "cloudflare_dns_record" "subdomains" {
+  for_each = { for subdomain in var.subdomains : subdomain.name => subdomain }
+  zone_id  = var.cloudflare_zone_id
+  name     = each.value.name
+  type     = each.value.type
+  content  = each.value.content
+  proxied  = each.value.proxied
+  ttl      = 1
+}
+
 resource "cloudflare_zone_setting" "ssl" {
   zone_id    = var.cloudflare_zone_id
   setting_id = "ssl"
