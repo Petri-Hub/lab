@@ -109,6 +109,13 @@ module "cloudflare" {
       bypass_paths = ["/mcp", "/hook", "/handoff"]
     }
   ]
+
+  subdomains = [
+    {
+      name    = "blog.${var.infra_domain_url}"
+      content = "ce294fbab8a0c9de.vercel-dns-017.com"
+    }
+  ]
 }
 
 output "r2_endpoint" {
