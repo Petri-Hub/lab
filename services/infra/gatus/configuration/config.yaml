@@ -148,17 +148,6 @@ endpoints:
     conditions:
       - "[STATUS] == 200"
 
-  - name: TeamSpeak
-    group: Applications
-    url: "tcp://teamspeak:${GATUS_TEAMSPEAK_PORT}"
-    interval: 1m
-    ui:
-      hide-hostname: true
-      hide-port: true
-      hide-url: true
-    conditions:
-      - "[CONNECTED] == true"
-
   - name: Lemon Sandbox
     group: Sandboxes
     url: "tcp://lemon-sandbox:22"
