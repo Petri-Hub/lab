@@ -11,7 +11,6 @@ services:
       - GATUS_RCLONE_PORT=${GATUS_RCLONE_PORT}
       - GATUS_UPSNAP_PORT=${GATUS_UPSNAP_PORT}
       - GATUS_PROMETHEUS_PORT=${GATUS_PROMETHEUS_PORT}
-      - GATUS_TEAMSPEAK_PORT=${GATUS_TEAMSPEAK_PORT}
     volumes:
       - ./configuration:/config:ro
       - ../../../storage/gatus:/data
