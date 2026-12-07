@@ -11,8 +11,8 @@ applications, and sandboxes; no monitored workload needs to be changed.
   block-storage cap.
 - **cAdvisor** exposes per-container CPU, memory, network, filesystem, and
   resource-limit metrics.
-- **node_exporter** exposes host CPU, memory, swap, disk, filesystem, and
-  network metrics.
+- **node_exporter** exposes host CPU, memory, swap, disk, filesystem, network,
+  and temperature metrics.
 
 Prometheus is the only remotely reachable component. Its randomized, owner-only
 port is advertised as the `svc:prometheus` Tailscale Service. Prometheus uses
@@ -63,12 +63,16 @@ sum by (name) (rate(container_cpu_usage_seconds_total{name!=""}[5m]))
 # Host memory available to the kernel.
 node_memory_MemAvailable_bytes
 
-# Processes stuck in uninterruptible sleep (D state). A value in the thousands
-# means the ACPI battery problem described below is back.
-node_procs_blocked
+# Temperatures in Celsius, labelled with the chip: k10temp is the CPU, amdgpu
+# the GPU, nvme the disk, and iwlwifi the Wi-Fi card.
+node_hwmon_temp_celsius * on (chip) group_left (chip_name) node_hwmon_chip_names
+
+# Load average. A steady climb into the hundreds on an idle CPU means the ACPI
+# battery problem described below is back.
+node_load1
 ```
 
-## Battery collectors are disabled
+## Battery sensors are not collected
 
 The laptop's ACPI firmware can wedge on battery reads: every access to
 `/sys/class/power_supply` then blocks forever, and each ACPI battery event
@@ -78,9 +82,13 @@ leaves another `kacpi_notify` kernel worker stuck in D state. On
 
 node_exporter's `powersupplyclass` and `hwmon` collectors read those sysfs
 entries (`hwmon` through the `BAT0` and `ADP1` hwmon devices), so a wedged
-battery hangs every scrape. Both collectors are disabled. The failure remains
-visible without touching the battery through `node_procs_blocked` and
-`node_load1`, which come from `/proc`.
+battery hangs every scrape. `powersupplyclass` is disabled. `hwmon` stays enabled
+for the temperature sensors and excludes the `power_supply` chips, whose sensor
+files it then never reads.
+
+The failure remains visible without touching the battery through `node_load1`,
+which comes from `/proc`. `node_procs_blocked` does not show it: it stayed in
+single digits on 2026-12-07 while 965 workers were stuck.
 
 For the authoritative cgroup peak and limit-hit count used by the lab's sizing
 rule, continue to inspect `memory.peak` and `memory.events` as documented in

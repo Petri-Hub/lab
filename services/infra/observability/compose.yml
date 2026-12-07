@@ -48,7 +48,8 @@ services:
       - "--path.rootfs=/host"
       - "--web.listen-address=127.0.0.1:9100"
       - "--no-collector.powersupplyclass"
-      - "--no-collector.hwmon"
+      # BAT0 and ADP1 can hang on read; see README.md.
+      - "--collector.hwmon.chip-exclude=(?i)^power_supply_.*$$"
     network_mode: host
     pid: host
     volumes:
