@@ -279,9 +279,6 @@ make apps-up
 
 # 7. Start prepared agent sandboxes
 make sandboxes-up
-
-# 8. On the lab laptop only: stop it from trying to suspend with the lid closed
-./scripts/logind/setup.sh
 ```
 
 ## Commands
