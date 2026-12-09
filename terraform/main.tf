@@ -107,6 +107,12 @@ module "cloudflare" {
       name         = "${var.infra_ai_memory_subdomain_url}.${var.infra_domain_url}"
       service      = "http://nginx:80"
       bypass_paths = ["/mcp", "/hook", "/handoff"]
+    },
+    {
+      domain       = var.infra_domain_url
+      name         = "${var.infra_lemon_pairing_subdomain_url}.${var.infra_domain_url}"
+      service      = "http://nginx:80"
+      bypass_paths = ["/ws", "/pair/claim"]
     }
   ]
 

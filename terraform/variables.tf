@@ -114,6 +114,11 @@ variable "infra_ai_memory_subdomain_url" {
   type        = string
 }
 
+variable "infra_lemon_pairing_subdomain_url" {
+  description = "The lemon-pairing relay subdomain"
+  type        = string
+}
+
 variable "infra_filebrowser_port" {
   description = "FileBrowser UI port"
   type        = number
