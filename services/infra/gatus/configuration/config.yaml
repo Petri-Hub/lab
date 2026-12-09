@@ -115,6 +115,18 @@ endpoints:
     conditions:
       - "[STATUS] == 200"
 
+  - name: Lemon Pairing
+    group: Applications
+    url: "http://lemon-pairing:8080/healthz"
+    interval: 1m
+    ui:
+      hide-hostname: true
+      hide-port: true
+      hide-url: true
+    conditions:
+      - "[STATUS] == 200"
+      - "[BODY].ok == true"
+
   - name: Wakapi
     group: Applications
     url: "http://wakapi:3000/api/health"

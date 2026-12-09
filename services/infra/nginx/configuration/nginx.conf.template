@@ -152,3 +152,42 @@ server {
         proxy_read_timeout 3600s;
     }
 }
+
+# The companion runs on a collaborator's PC, so this is the one app that answers
+# outside Cloudflare Access. Only two paths are proxied: /ws carries a token the
+# relay signed and checked, and /pair/claim carries a single-use code behind an
+# attempt limiter. Everything else is refused here, including /mcp, which Lemon
+# reaches over the lab network instead.
+server {
+    listen 80;
+    server_name ${NGINX_LEMON_PAIRING_DOMAIN};
+    set $upstream_lemon_pairing http://lemon-pairing:${NGINX_LEMON_PAIRING_PORT};
+
+    location = /ws {
+        proxy_pass $upstream_lemon_pairing;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        # A Studio call may take up to 60 s, and a quiet socket must outlive
+        # Cloudflare's idle limits instead of reconnecting all afternoon.
+        proxy_read_timeout 3600s;
+        proxy_send_timeout 3600s;
+    }
+
+    location = /pair/claim {
+        proxy_pass $upstream_lemon_pairing;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location / {
+        return 404;
+    }
+}
