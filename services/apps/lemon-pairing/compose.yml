@@ -1,6 +1,6 @@
 services:
   lemon-pairing:
-    image: ghcr.io/petri-hub/lemon-pairing/relay:sha-08df395
+    image: ghcr.io/petri-hub/lemon-pairing/relay:sha-76b3d9b
     container_name: lemon-pairing
     restart: unless-stopped
     environment:
