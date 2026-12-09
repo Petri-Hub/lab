@@ -1,21 +1,14 @@
 services:
   lemon-pairing:
-    # Pinned to the commit rather than a tag, so a rebuild of main cannot change
-    # what the lab runs without a matching diff here.
     image: ghcr.io/petri-hub/lemon-pairing/relay:sha-08df395
     container_name: lemon-pairing
     restart: unless-stopped
     environment:
       - LEMON_PAIRING_SIGNING_KEY=${LEMON_PAIRING_SIGNING_KEY}
       - LEMON_PAIRING_RELAY_TOKEN=${LEMON_PAIRING_RELAY_TOKEN}
-    # No published port on purpose. Lemon's plugin reaches /mcp and /pair/codes
-    # over the lab network as http://lemon-pairing:8080, and the only traffic
-    # from outside arrives through Cloudflare and nginx on /ws and /pair/claim.
     networks:
       - lab
     healthcheck:
-      # The image is distroless: no shell and no curl, so the probe runs on the
-      # Bun binary it already carries.
       test:
         - CMD
         - /usr/local/bin/bun
@@ -29,8 +22,6 @@ services:
       resources:
         limits:
           cpus: '0.5'
-          # Starting point: the relay was never measured here. Read memory.peak
-          # after a week of real pairing and set the limit to that peak × 1.5.
           memory: 192M
 
 networks:

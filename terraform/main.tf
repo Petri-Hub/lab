@@ -109,13 +109,9 @@ module "cloudflare" {
       bypass_paths = ["/mcp", "/hook", "/handoff"]
     },
     {
-      domain  = var.infra_domain_url
-      name    = "${var.infra_lemon_pairing_subdomain_url}.${var.infra_domain_url}"
-      service = "http://nginx:80"
-      # A companion runs on a collaborator's PC and cannot complete an
-      # interactive Email OTP, so the two paths it uses skip Access. Each one is
-      # gated by the relay: /pair/claim by a single-use code and an attempt
-      # limiter, /ws by a signed token. Nothing else on this hostname is proxied.
+      domain       = var.infra_domain_url
+      name         = "${var.infra_lemon_pairing_subdomain_url}.${var.infra_domain_url}"
+      service      = "http://nginx:80"
       bypass_paths = ["/ws", "/pair/claim"]
     }
   ]
