@@ -34,4 +34,27 @@ Hermes must trust the sandbox's persistent SSH host key before starting the MCP 
 
 ## Studio previews
 
-Rojo Share uses Cloudflare Quick Tunnels to connect collaborators' Studio sessions to a project. The sandbox image provides `cloudflared`; each project pins Rojo and Rojo Share through Rokit.
+Rojo Share supports both `zrok2` and Cloudflare Quick Tunnels (`cloudflared`) to connect collaborators' Studio sessions to a project. The sandbox image provides both binaries, and each project pins Rojo and Rojo Share (`0.2.0+`) through Rokit. Compose forwards `LEMON_ROJO_SHARE_TUNNEL` (default `zrok,cloudflare`) as `ROJO_SHARE_TUNNEL` so SSH sessions prefer `zrok2` and fall back to Cloudflare automatically.
+
+### Enable zrok
+
+The enabled `zrok2` environment lives in the `lemon_zrok_state` Docker volume, mounted at `/home/lemon/.zrok2`. This keeps the account token out of the image, Compose files, and workspace backups. The volume survives container replacement; if it is deleted, enable the environment again.
+
+From the lab repository root, pull the updated image and recreate `lemon-sandbox`:
+
+```bash
+docker compose -f sandboxes/compose.yml pull lemon-sandbox
+docker compose -f sandboxes/compose.yml up -d --force-recreate lemon-sandbox
+```
+
+Then open a shell as Lemon and enter the account token from 1Password (or `myzrok.io`) without placing it in shell history:
+
+```bash
+docker exec -it -u lemon lemon-sandbox bash
+read -rsp 'zrok account token: ' ZROK_TOKEN; echo
+zrok2 enable "$ZROK_TOKEN"
+unset ZROK_TOKEN
+zrok2 status
+```
+
+`zrok2 status` should show `Account Token` and `EnvZId` as `<<SET>>`. The zrok environment is enabled once per volume; starting Rojo and opening a share are later, per-session actions.

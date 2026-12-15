@@ -13,6 +13,7 @@ services:
       - ROBLOX_OWNER_TYPE=${LEMON_ROBLOX_ASSETS_OWNER_TYPE}
       - MODAL_TOKEN_ID=${LEMON_MODAL_TOKEN_ID:?Missing Lemon Modal token ID}
       - MODAL_TOKEN_SECRET=${LEMON_MODAL_TOKEN_SECRET:?Missing Lemon Modal token secret}
+      - ROJO_SHARE_TUNNEL=${LEMON_ROJO_SHARE_TUNNEL:-zrok,cloudflare}
     networks:
       - lab
     volumes:
@@ -32,11 +33,15 @@ services:
         read_only: true
         bind:
           create_host_path: false
+      - lemon_zrok_state:/home/lemon/.zrok2
     deploy:
       resources:
         limits:
           cpus: '2.0'
           memory: 2G
+
+volumes:
+  lemon_zrok_state:
 
 networks:
   lab:
