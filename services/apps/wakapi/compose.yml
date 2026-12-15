@@ -112,7 +112,7 @@ services:
     deploy:
       resources:
         limits:
-          cpus: '0.25'
+          cpus: '1'
           memory: 96M
 
 networks:
