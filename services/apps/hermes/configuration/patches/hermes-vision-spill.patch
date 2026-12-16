@@ -1,8 +1,8 @@
 diff --git a/agent/chat_completion_helpers.py b/agent/chat_completion_helpers.py
-index 3ced9df9f9..de50f8ccbd 100644
+index 5f2cf34698..dddba1af8e 100644
 --- a/agent/chat_completion_helpers.py
 +++ b/agent/chat_completion_helpers.py
-@@ -1473,7 +1473,9 @@ def build_api_kwargs(agent, api_messages: list, tools_for_api: list | None = Non
+@@ -1492,7 +1492,9 @@ def build_api_kwargs(agent, api_messages: list, tools_for_api: list | None = Non
      anthropic_messages). No-op for every other provider.
      """
      from agent.opencode_affinity import merge_session_affinity_headers
@@ -12,7 +12,7 @@ index 3ced9df9f9..de50f8ccbd 100644
      kwargs = _build_api_kwargs_for_mode(agent, api_messages, tools_for_api)
      return merge_session_affinity_headers(
          kwargs,
-@@ -2176,6 +2178,9 @@ def _iteration_summary_api_messages(agent, messages: list) -> list:
+@@ -2162,6 +2164,9 @@ def _iteration_summary_api_messages(agent, messages: list) -> list:
      # Thinking-only assistant turns 400 on Anthropic-family providers; _thinking_prefill must
      # survive until here so the drop pass recognizes stubs after reasoning is stripped.
      api_messages = agent._drop_thinking_only_and_merge_users(api_messages)
@@ -24,7 +24,7 @@ index 3ced9df9f9..de50f8ccbd 100644
              for internal_key in [k for k in api_msg if isinstance(k, str) and k.startswith("_")]:
 diff --git a/agent/tool_image_spill.py b/agent/tool_image_spill.py
 new file mode 100644
-index 0000000000..bab2ecf00f
+index 0000000000..b7e5efe780
 --- /dev/null
 +++ b/agent/tool_image_spill.py
 @@ -0,0 +1,202 @@
@@ -46,7 +46,7 @@ index 0000000000..bab2ecf00f
 +from __future__ import annotations
 +
 +import logging
-+from typing import Any, Dict, List, Optional
++from typing import Any, Dict, List
 +
 +logger = logging.getLogger(__name__)
 +
@@ -102,8 +102,8 @@ index 0000000000..bab2ecf00f
 +def should_spill_for_agent(agent: Any, cfg: Any = None) -> bool:
 +    try:
 +        if cfg is None:
-+            from hermes_cli.config import load_config
-+            cfg = load_config()
++            from hermes_cli.config import load_config_readonly
++            cfg = load_config_readonly()
 +        provider = (getattr(agent, "provider", "") or "").strip()
 +        model = (getattr(agent, "model", "") or "").strip()
 +        learned = (provider.lower(), model) in (getattr(agent, "_no_list_tool_content_models", None) or ())
@@ -224,14 +224,14 @@ index 0000000000..bab2ecf00f
 +    """Apply the spill when the agent's *current* route calls for it (a fallback may differ)."""
 +    if not any(_image_parts(m) for m in api_messages):
 +        return api_messages
-+    from hermes_cli.config import load_config
++    from hermes_cli.config import load_config_readonly
 +
-+    cfg = load_config()
++    cfg = load_config_readonly()
 +    if not should_spill_for_agent(agent, cfg):
 +        return api_messages
 +    return spill_tool_images(api_messages, max_images_per_spill(cfg))
 diff --git a/agent/vision_message_prep.py b/agent/vision_message_prep.py
-index 08862dd97d..fafdd5b149 100644
+index 8d4cd26766..438c55a225 100644
 --- a/agent/vision_message_prep.py
 +++ b/agent/vision_message_prep.py
 @@ -215,6 +215,10 @@ class VisionMessagePrepMixin:
@@ -246,10 +246,10 @@ index 08862dd97d..fafdd5b149 100644
              # in-session): short-circuit to a text summary.
              if not self._provider_supports_vision_tool_messages():
 diff --git a/hermes_cli/config_defaults.py b/hermes_cli/config_defaults.py
-index 6bfcd5d5fb..e1f9ffb323 100644
+index 59a9cc85b8..42a28c8e0f 100644
 --- a/hermes_cli/config_defaults.py
 +++ b/hermes_cli/config_defaults.py
-@@ -252,6 +252,14 @@ DEFAULT_CONFIG = {
+@@ -263,6 +263,14 @@ DEFAULT_CONFIG = {
          # provider or get a last-chance text fallback); "text" = always pre-analyze with
          # vision_analyze and prepend the description. vision_analyze stays a tool regardless.
          "image_input_mode": "auto",
@@ -265,19 +265,20 @@ index 6bfcd5d5fb..e1f9ffb323 100644
          # Model name (any reasonable spelling) -> effort level; overrides agent.reasoning_effort
          # when the current model matches. Edit in config.yaml (no CLI support: dots in keys).
 diff --git a/tools/vision_tools.py b/tools/vision_tools.py
-index 7df14bbe2d..6b15aaaa3f 100644
+index 78d8a431f1..406f4358c0 100644
 --- a/tools/vision_tools.py
 +++ b/tools/vision_tools.py
-@@ -459,11 +459,12 @@ def _supports_media_in_tool_results(provider: str, model: str) -> bool:
+@@ -559,11 +559,13 @@ def _supports_media_in_tool_results(provider: str, model: str) -> bool:
  
- def _accepts_tool_result_images(provider: str, model: str, cfg: Optional[Dict[str, Any]]) -> bool:
+ def _accepts_tool_result_images(provider: str, model: str, cfg: Optional[dict[str, Any]]) -> bool:
      """One gate for both native lanes — the ``vision_analyze`` fast path and the ``computer_use`` capture route
 -    (#115248): the profile's ``supports_vision_tool_messages=False`` veto first, then either the provider's tool
--    results are known to carry media or the capability lookup (config override → catalog → probes → profile)
--    attests the model as vision-capable."""
+-    results are known to carry media or the per-model capability lookup (config override → catalog incl. the
+-    profile's ``model_capabilities`` → local probes) attests the model as vision-capable."""
 +    (#115248): the profile's ``supports_vision_tool_messages=False`` veto first (lifted only when the user-role
 +    image spill will carry the pixels), then either the provider's tool results are known to carry media or the
-+    capability lookup (config override → catalog → probes → profile) attests the model as vision-capable."""
++    per-model capability lookup (config override → catalog incl. the profile's ``model_capabilities`` → local
++    probes) attests the model as vision-capable."""
      if _profile_rejects_tool_media(provider, model):
 -        return False
 +        from agent.tool_image_spill import should_spill
