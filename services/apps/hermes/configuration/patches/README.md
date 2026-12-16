@@ -15,4 +15,4 @@ With the patch, the tool message stays text and its images travel in one user me
 - `vision_tool_image_spill: auto | on | off`. `auto` (the default) applies it only on providers that declare the limitation.
 - `vision_tool_image_spill_max_images` caps the images per tool turn, at 4 by default.
 
-It was built against upstream `8fefd35` and checked with `git apply --check` there, not yet against the live image. Its tests are on the `feat/vision-tool-image-spill` branch of the Hermes clone, not in this patch. It has not run against a live model: DeepSeek's thinking mode may treat the user message arriving mid-task as a new turn, so the first live session needs watching.
+It is rebased onto Hermes v0.23.1 (upstream `3b421578`), the live image on 2026-12-16, and `git apply --check` passed inside the running container. Its tests are on the `feat/vision-tool-image-spill-live` branch of the Hermes clone, not in this patch. It has not run against a live model: DeepSeek's thinking mode may treat the user message arriving mid-task as a new turn, so the first live session needs watching.
