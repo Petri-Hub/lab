@@ -1,0 +1,287 @@
+diff --git a/agent/chat_completion_helpers.py b/agent/chat_completion_helpers.py
+index 3ced9df9f9..de50f8ccbd 100644
+--- a/agent/chat_completion_helpers.py
++++ b/agent/chat_completion_helpers.py
+@@ -1473,7 +1473,9 @@ def build_api_kwargs(agent, api_messages: list, tools_for_api: list | None = Non
+     anthropic_messages). No-op for every other provider.
+     """
+     from agent.opencode_affinity import merge_session_affinity_headers
++    from agent.tool_image_spill import spill_for_agent
+ 
++    api_messages = spill_for_agent(agent, api_messages)
+     kwargs = _build_api_kwargs_for_mode(agent, api_messages, tools_for_api)
+     return merge_session_affinity_headers(
+         kwargs,
+@@ -2176,6 +2178,9 @@ def _iteration_summary_api_messages(agent, messages: list) -> list:
+     # Thinking-only assistant turns 400 on Anthropic-family providers; _thinking_prefill must
+     # survive until here so the drop pass recognizes stubs after reasoning is stripped.
+     api_messages = agent._drop_thinking_only_and_merge_users(api_messages)
++    # Here as well as in build_api_kwargs: the Anthropic summary attempt bypasses that builder.
++    from agent.tool_image_spill import spill_for_agent
++    api_messages = spill_for_agent(agent, api_messages)
+     for api_msg in api_messages:  # underscore scaffolding: the transport's sweeper is bypassed here
+         if isinstance(api_msg, dict):
+             for internal_key in [k for k in api_msg if isinstance(k, str) and k.startswith("_")]:
+diff --git a/agent/tool_image_spill.py b/agent/tool_image_spill.py
+new file mode 100644
+index 0000000000..bab2ecf00f
+--- /dev/null
++++ b/agent/tool_image_spill.py
+@@ -0,0 +1,202 @@
++"""User-role image spill for providers that reject list-type tool content.
++
++Some chat endpoints accept images in ``user`` messages but 400/422 on list-type ``tool`` content
++(profile ``supports_vision_tool_messages=False``: OpenCode Go, Xiaomi MiMo, ...). For a
++vision-capable model on such a route, the tool result keeps its image parts in history and this
++module reshapes the outgoing request: the tool message becomes a string and its images move into
++one synthetic user message placed after the assistant turn's contiguous block of tool results.
++
++The rewrite is a pure function of the request messages, applied per request and never persisted,
++so later turns re-derive identical bytes and history never gains extra copies of an image.
++
++Config: ``agent.vision_tool_image_spill`` (``auto`` | ``on`` | ``off``) and
++``agent.vision_tool_image_spill_max_images``.
++"""
++
++from __future__ import annotations
++
++import logging
++from typing import Any, Dict, List, Optional
++
++logger = logging.getLogger(__name__)
++
++_IMAGE_PART_TYPES = {"image_url", "input_image"}
++_TEXT_PART_TYPES = {"text", "input_text"}
++_DEFAULT_MAX_IMAGES = 4
++_HEADER = "Tool output images from the previous tool calls, for your inspection:"
++
++
++def _agent_config(cfg: Any) -> Dict[str, Any]:
++    section = cfg.get("agent") if isinstance(cfg, dict) else None
++    return section if isinstance(section, dict) else {}
++
++
++def spill_mode(cfg: Any) -> str:
++    raw = _agent_config(cfg).get("vision_tool_image_spill", "auto")
++    if isinstance(raw, bool):  # YAML 1.1 reads bare on/off as booleans
++        return "on" if raw else "off"
++    mode = str(raw or "auto").strip().lower()
++    return mode if mode in {"auto", "on", "off"} else "auto"
++
++
++def max_images_per_spill(cfg: Any) -> int:
++    try:
++        value = int(_agent_config(cfg).get("vision_tool_image_spill_max_images", _DEFAULT_MAX_IMAGES))
++    except (TypeError, ValueError):
++        return _DEFAULT_MAX_IMAGES
++    return value if value > 0 else _DEFAULT_MAX_IMAGES
++
++
++def should_spill(provider: str, model: str, cfg: Any, *, learned_rejection: bool = False) -> bool:
++    """Whether tool-result images for this route travel in a synthetic user message.
++
++    ``auto`` fires only for a *declared* rejection: those profiles attest that user-message images
++    work. A rejection learned from a 400 may come from an endpoint that takes no images at all, so
++    it needs an explicit ``on``."""
++    mode = spill_mode(cfg)
++    if mode == "off":
++        return False
++    try:
++        from agent.image_routing import _lookup_supports_vision
++        from providers import routed_model_rejects_vision_tool_messages
++
++        declared = routed_model_rejects_vision_tool_messages(provider, model)
++        if not (declared or (mode == "on" and learned_rejection)):
++            return False
++        return _lookup_supports_vision(provider, model, cfg) is True
++    except Exception:
++        logger.debug("tool image spill: capability check failed", exc_info=True)
++        return False
++
++
++def should_spill_for_agent(agent: Any, cfg: Any = None) -> bool:
++    try:
++        if cfg is None:
++            from hermes_cli.config import load_config
++            cfg = load_config()
++        provider = (getattr(agent, "provider", "") or "").strip()
++        model = (getattr(agent, "model", "") or "").strip()
++        learned = (provider.lower(), model) in (getattr(agent, "_no_list_tool_content_models", None) or ())
++        return should_spill(provider, model, cfg, learned_rejection=learned)
++    except Exception:
++        return False
++
++
++def _is_image_part(part: Any) -> bool:
++    return isinstance(part, dict) and part.get("type") in _IMAGE_PART_TYPES
++
++
++def _image_parts(msg: Any) -> List[Dict[str, Any]]:
++    if not isinstance(msg, dict) or msg.get("role") != "tool" or not isinstance(msg.get("content"), list):
++        return []
++    return [p for p in msg["content"] if _is_image_part(p)]
++
++
++def _text_of(content: list) -> str:
++    texts = [
++        str(p.get("text") or "").strip() for p in content
++        if isinstance(p, dict) and p.get("type") in _TEXT_PART_TYPES
++    ]
++    return "\n\n".join(t for t in texts if t)
++
++
++def _short_id(tool_call_id: Any) -> str:
++    return str(tool_call_id or "").split("|", 1)[0][-8:] or "unknown"
++
++
++def _tool_names(api_messages: list) -> Dict[str, str]:
++    """``tool_call_id -> function name``; tool rows may have had ``name`` stripped already."""
++    names: Dict[str, str] = {}
++    for msg in api_messages:
++        if not isinstance(msg, dict) or msg.get("role") != "assistant":
++            continue
++        for call in msg.get("tool_calls") or ():
++            if isinstance(call, dict) and isinstance(call.get("function"), dict):
++                name = call["function"].get("name")
++                for key in ("id", "call_id"):
++                    if name and call.get(key):
++                        names[str(call[key]).split("|", 1)[0]] = str(name)
++    return names
++
++
++def _rewrite_block(block: list, names: Dict[str, str], max_images: int):
++    """(string-content tool messages, parts for the synthetic user message) for one tool block."""
++    total = sum(len(_image_parts(m)) for m in block)
++    skip = max(0, total - max_images)  # over the cap, the newest images win
++    rewritten: list = []
++    labels: List[str] = []
++    images: List[Dict[str, Any]] = []
++    for msg in block:
++        found = _image_parts(msg)
++        if not found:
++            rewritten.append(msg)
++            continue
++        call_id = msg.get("tool_call_id")
++        name = names.get(str(call_id or "").split("|", 1)[0]) or msg.get("name") or "tool"
++        label = f"{name} {_short_id(call_id)}"
++        dropped = min(skip, len(found))
++        skip -= dropped
++        kept = found[dropped:]
++        lines = [_text_of(msg["content"])]
++        if kept:
++            lines.append(f"[image attached in the next user message: {label}]")
++            labels += [label] * len(kept)
++            images += [{k: v for k, v in p.items() if k != "cache_control"} for p in kept]
++        if dropped:
++            lines.append(f"[{dropped} image(s) not attached: over the limit of {max_images} per tool turn]")
++        rewritten.append({**msg, "content": "\n\n".join(line for line in lines if line)})
++    if not images:
++        return rewritten, []
++    listing = "\n".join(f"{i}. {label}" for i, label in enumerate(labels, 1))
++    return rewritten, [{"type": "text", "text": f"{_HEADER}\n{listing}"}, *images]
++
++
++def spill_tool_images(api_messages: list, max_images: int = _DEFAULT_MAX_IMAGES) -> list:
++    """Return a request copy with tool-result images moved into user messages.
++
++    The input list and its messages are not mutated (retry/recovery paths still need the list
++    content). Returns the input object itself when there is nothing to move."""
++    if not any(_image_parts(m) for m in api_messages):
++        return api_messages
++    names = _tool_names(api_messages)
++    out: list = []
++    pending: List[Dict[str, Any]] = []
++    i = 0
++    while i < len(api_messages):
++        msg = api_messages[i]
++        if isinstance(msg, dict) and msg.get("role") == "tool":
++            end = i
++            while end < len(api_messages) and isinstance(api_messages[end], dict) \
++                    and api_messages[end].get("role") == "tool":
++                end += 1
++            rewritten, pending = _rewrite_block(api_messages[i:end], names, max_images)
++            out += rewritten
++            i = end
++            continue
++        if pending:
++            if isinstance(msg, dict) and msg.get("role") == "user":
++                # A real user message already follows: merge, strict templates reject user→user.
++                content = msg.get("content")
++                own = content if isinstance(content, list) else (
++                    [{"type": "text", "text": content}] if content else [])
++                msg = {**msg, "content": [*pending, *own]}
++            else:
++                out.append({"role": "user", "content": pending})
++            pending = []
++        out.append(msg)
++        i += 1
++    if pending:
++        out.append({"role": "user", "content": pending})
++    return out
++
++
++def spill_for_agent(agent: Any, api_messages: list) -> list:
++    """Apply the spill when the agent's *current* route calls for it (a fallback may differ)."""
++    if not any(_image_parts(m) for m in api_messages):
++        return api_messages
++    from hermes_cli.config import load_config
++
++    cfg = load_config()
++    if not should_spill_for_agent(agent, cfg):
++        return api_messages
++    return spill_tool_images(api_messages, max_images_per_spill(cfg))
+diff --git a/agent/vision_message_prep.py b/agent/vision_message_prep.py
+index 08862dd97d..fafdd5b149 100644
+--- a/agent/vision_message_prep.py
++++ b/agent/vision_message_prep.py
+@@ -215,6 +215,10 @@ class VisionMessagePrepMixin:
+             return content
+ 
+         if self._model_supports_vision():
++            # Keep the image parts in history; build_api_kwargs moves them into a user message.
++            from agent.tool_image_spill import should_spill_for_agent
++            if should_spill_for_agent(self):
++                return content
+             # Vision on paper, but the provider rejects list-type tool content (or we already learned that
+             # in-session): short-circuit to a text summary.
+             if not self._provider_supports_vision_tool_messages():
+diff --git a/hermes_cli/config_defaults.py b/hermes_cli/config_defaults.py
+index 6bfcd5d5fb..e1f9ffb323 100644
+--- a/hermes_cli/config_defaults.py
++++ b/hermes_cli/config_defaults.py
+@@ -252,6 +252,14 @@ DEFAULT_CONFIG = {
+         # provider or get a last-chance text fallback); "text" = always pre-analyze with
+         # vision_analyze and prepend the description. vision_analyze stays a tool regardless.
+         "image_input_mode": "auto",
++        # Tool-result images (vision_analyze, computer_use, browser screenshots) on providers that
++        # accept images in user messages but reject list-type tool content (e.g. opencode-go):
++        # send them in a synthetic user message right after the tool results. "auto" = only for
++        # vision models on providers that declare the limitation; "on" = also after the limitation
++        # was learned from a 400 this session; "off" = text summary / auxiliary description.
++        "vision_tool_image_spill": "auto",
++        # Most images attached per assistant tool turn by the spill; the newest win.
++        "vision_tool_image_spill_max_images": 4,
+         "disabled_toolsets": [],
+         # Model name (any reasonable spelling) -> effort level; overrides agent.reasoning_effort
+         # when the current model matches. Edit in config.yaml (no CLI support: dots in keys).
+diff --git a/tools/vision_tools.py b/tools/vision_tools.py
+index 7df14bbe2d..6b15aaaa3f 100644
+--- a/tools/vision_tools.py
++++ b/tools/vision_tools.py
+@@ -459,11 +459,12 @@ def _supports_media_in_tool_results(provider: str, model: str) -> bool:
+ 
+ def _accepts_tool_result_images(provider: str, model: str, cfg: Optional[Dict[str, Any]]) -> bool:
+     """One gate for both native lanes — the ``vision_analyze`` fast path and the ``computer_use`` capture route
+-    (#115248): the profile's ``supports_vision_tool_messages=False`` veto first, then either the provider's tool
+-    results are known to carry media or the capability lookup (config override → catalog → probes → profile)
+-    attests the model as vision-capable."""
++    (#115248): the profile's ``supports_vision_tool_messages=False`` veto first (lifted only when the user-role
++    image spill will carry the pixels), then either the provider's tool results are known to carry media or the
++    capability lookup (config override → catalog → probes → profile) attests the model as vision-capable."""
+     if _profile_rejects_tool_media(provider, model):
+-        return False
++        from agent.tool_image_spill import should_spill
++        return should_spill(provider, model, cfg)
+     if _supports_media_in_tool_results(provider, model):
+         return True
+     from agent.image_routing import _lookup_supports_vision
