@@ -100,6 +100,7 @@ services:
       - HERMES_HOME=/hermes
     volumes:
       - ../../../storage/hermes/data/profiles/lemon:/hermes:ro
+      - ../../../storage/lemon-sandbox/workspace:/home/lemon/workspace:ro
       - ../../../storage/wakapi/lemon-state:/state
       - ./configuration/lemon.wakatime.cfg:/state/.wakatime.cfg:ro
     networks:
