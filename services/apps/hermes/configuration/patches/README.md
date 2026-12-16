@@ -1,5 +1,18 @@
-# Hermes media patch
+# Hermes patches
 
-`hermes-media.patch` is the live patch rebased against the Hermes image used on 2026-11-10. It enables Modal sandbox file delivery and protects credential paths. The Telegram delivery test succeeded with this patch active.
+The tracked copies here are backups, not the startup source. The container's startup script, `03-apply-patches`, applies `/opt/data/patches/*.patch` from persistent storage on every boot. It skips a patch that is already in place and reports one that no longer fits. When upgrading Hermes, check each patch against the new image and update both copies if it needs rebasing.
 
-This tracked copy is a backup, not the startup source. The container's startup script applies `/opt/data/patches/*.patch` from persistent storage. When upgrading Hermes, check the patch against the new image and update both copies if it needs rebasing.
+## hermes-media.patch
+
+The live patch, rebased against the Hermes image used on 2026-11-10. It enables Modal sandbox file delivery and protects credential paths. The Telegram delivery test succeeded with this patch active.
+
+## hermes-vision-spill.patch
+
+Lets a vision-capable model see images returned by tools on providers that reject images inside tool results, such as OpenCode Go. Lemon runs `deepseek-v4.1-flash` on Go, so without it he gets only a text description of his own Blender renders.
+
+With the patch, the tool message stays text and its images travel in one user message right after it, which Go accepts. `vision_analyze` and `computer_use` also use this native path instead of the auxiliary text describer. It adds two keys under `agent:`:
+
+- `vision_tool_image_spill: auto | on | off`. `auto` (the default) applies it only on providers that declare the limitation.
+- `vision_tool_image_spill_max_images` caps the images per tool turn, at 4 by default.
+
+It was built against upstream `8fefd35` and checked with `git apply --check` there, not yet against the live image. Its tests are on the `feat/vision-tool-image-spill` branch of the Hermes clone, not in this patch. It has not run against a live model: DeepSeek's thinking mode may treat the user message arriving mid-task as a new turn, so the first live session needs watching.
