@@ -2,6 +2,12 @@
 
 The tracked copies here are backups, not the startup source. The container's startup script, `03-apply-patches`, applies `/opt/data/patches/*.patch` from persistent storage on every boot. It skips a patch that is already in place and reports one that no longer fits. When upgrading Hermes, check each patch against the new image and update both copies if it needs rebasing.
 
+## hermes-discord-delete.patch
+
+Lets Hermes delete its own messages on Discord, which `display.cleanup_progress` needs to remove tool-progress messages after a reply. Without it, Hermes turns that setting off on Discord. The setting is chosen per profile.
+
+It is a backport of `DiscordMediaMixin.delete_message` from Hermes v0.23.2, unchanged, onto v0.23.1. Drop it when the image moves to v0.23.2 or later.
+
 ## hermes-media.patch
 
 The live patch, rebased against the Hermes image used on 2026-11-10. It enables Modal sandbox file delivery and protects credential paths. The Telegram delivery test succeeded with this patch active.
