@@ -2,8 +2,8 @@
 # shellcheck shell=sh
 # Re-applies Pepper's patches to Hermes' own source on every container boot.
 #
-# The image is nousresearch/hermes-agent:latest, so a recreated container or an
-# update starts from pristine source and drops anything edited in place. The
+# A recreated container or an update starts from the image's pristine source
+# and drops anything edited in place. The
 # patches live on the data volume, in $HERMES_HOME/patches/*.patch, as unified
 # diffs relative to /opt/hermes, and this script puts them back.
 #
