@@ -1,0 +1,31 @@
+diff --git a/gateway/run_turn_progress.py b/gateway/run_turn_progress.py
+index 5d1cb53..edba62d 100644
+--- a/gateway/run_turn_progress.py
++++ b/gateway/run_turn_progress.py
+@@ -638,9 +638,15 @@ class GatewayTurnProgressMixin:
+             _edit_accepts_metadata=bool(ctx._progress_metadata) and _accepts_keyword(adapter.edit_message, "metadata"),
+         )
+ 
++    def _quote_progress(self, text: str) -> str:
++        """Discord shows the tool lines as one block quote, apart from the agent's own words."""
++        if self._ctx.source.platform != Platform.DISCORD:
++            return text
++        return "\n".join(f"> {line}" for line in text.split("\n"))
++
+     async def _edit_progress_message(self, st, message_id: str, content: str):
+         ctx = self._ctx
+-        kwargs = {"chat_id": ctx.source.chat_id, "message_id": message_id, "content": content}
++        kwargs = {"chat_id": ctx.source.chat_id, "message_id": message_id, "content": self._quote_progress(content)}
+         if getattr(st.adapter, "REQUIRES_EDIT_FINALIZE", False):
+             kwargs["finalize"] = True
+         if st._edit_accepts_metadata:
+@@ -666,7 +672,8 @@ class GatewayTurnProgressMixin:
+     async def _send_progress_text(self, st, text: str):
+         ctx = self._ctx
+         result = await st.adapter.send(
+-            chat_id=ctx.source.chat_id, content=text, reply_to=ctx._progress_reply_to, metadata=ctx._progress_metadata,
++            chat_id=ctx.source.chat_id, content=self._quote_progress(text), reply_to=ctx._progress_reply_to,
++            metadata=ctx._progress_metadata,
+         )
+         self._track_progress_result(result)
+         return result
