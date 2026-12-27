@@ -1,6 +1,8 @@
 services:
   hermes:
-    image: nousresearch/hermes-agent:v0.23.1
+    build:
+      context: ../../../docker/hermes
+    image: lab/hermes:v0.23.1
     container_name: hermes
     restart: unless-stopped
     command: gateway run
@@ -17,8 +19,8 @@ services:
       # into that profile's sandbox.
       - ../../../storage/hermes/secrets/lemon-github-app.pem:/opt/data/profiles/lemon/github-app.pem:ro
       # Re-applies the patches kept in /opt/data/patches to Hermes' own source on every boot:
-      # a recreated container starts from pristine source. The image is pinned because the
-      # patches only fit the version they were written for: check them before raising it.
+      # a recreated container starts from pristine source. The patches only fit the version
+      # pinned in docker/hermes/Dockerfile: check them before raising it.
       - ./configuration/03-apply-patches:/etc/cont-init.d/03-apply-patches:ro
     environment:
       - HERMES_DASHBOARD=1
