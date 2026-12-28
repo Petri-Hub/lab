@@ -2,20 +2,26 @@
 
 The tracked copies here are backups, not the startup source. The container's startup script, `03-apply-patches`, applies `/opt/data/patches/*.patch` from persistent storage on every boot. It skips a patch that is already in place and reports one that no longer fits. When upgrading Hermes, check each patch against the new image and update both copies if it needs rebasing.
 
+Both patches fit Hermes v1.1.1 only, the version pinned in `compose.yml`. A boot that applied them logs `[patches] <name>: applied` twice. `DOES NOT FIT` means Hermes started without that patch.
+
 ## hermes-media.patch
 
-The live patch, rebased against the Hermes image used on 2026-11-10. It enables Modal sandbox file delivery and protects credential paths. The Telegram delivery test succeeded with this patch active.
+Lets an agent send files from its Modal sandbox to the chat. Upstream only fetches files for backends that declare a remote home folder, and Modal doesn't, so a `MEDIA:/root/...` path would never arrive. The patch declares it and picks the sandbox of the conversation that asked for the file.
+
+It also adds `github-app.pem` and `sandbox/credentials/` to the files Hermes refuses to send.
+
+To check it after an upgrade, ask Pepper for a file, an image and a video she creates in her sandbox. All three should arrive as attachments.
 
 ## hermes-vision-spill.patch
 
-Lets a vision-capable model see images returned by tools on providers that reject images inside tool results, such as OpenCode Go. Lemon runs `deepseek-v4.1-flash` on Go, so without it he gets only a text description of his own Blender renders.
+Lets a vision-capable model see images returned by tools on providers that reject images inside tool results, such as OpenCode Go. Without it, Lemon gets only a text description of his own Blender renders.
 
-With the patch, the tool message stays text and its images travel in one user message right after it, which Go accepts. `vision_analyze` and `computer_use` also use this native path instead of the auxiliary text describer. It adds two keys under `agent:`:
+With the patch, the tool message stays text and its images travel in one user message right after it, which Go accepts. `vision_analyze` and `computer_use` also use this native path instead of the auxiliary text describer. It reads two keys under `agent:`:
 
 - `vision_tool_image_spill: auto | on | off`. `auto` (the default) applies it only on providers that declare the limitation.
 - `vision_tool_image_spill_max_images` caps the images per tool turn, at 4 by default.
 
-It is rebased onto Hermes v0.23.1 (upstream `3b421578`), the live image on 2026-12-16, and `git apply --check` passed inside the running container. Its tests are on the `feat/vision-tool-image-spill-live` branch of the Hermes clone, not in this patch. It has not run against a live model: DeepSeek's thinking mode may treat the user message arriving mid-task as a new turn, so the first live session needs watching.
+To check it after an upgrade, ask Lemon to render something and describe a detail he could only know by seeing it. If a model treats the extra user message as a new request in the middle of a task, set the first key to `off`.
 
 ## Discord chat display
 
