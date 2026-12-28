@@ -4,6 +4,16 @@ The tracked copies here are backups, not the startup source. The container's sta
 
 Both patches fit Hermes v1.1.1 only, the version pinned in `compose.yml`. A boot that applied them logs `[patches] <name>: applied` twice. `DOES NOT FIT` means Hermes started without that patch.
 
+## Upgrading Hermes
+
+The first start of a new image can lose the Langfuse library: Hermes fails to rebuild its Python environment and falls back to one without it ([upstream issue](https://github.com/NousResearch/hermes-agent/issues/172750)). A second preparation run restores it. With the old container stopped and the data backed up, run this twice before starting the new one:
+
+```bash
+docker run --rm --init -v /home/lab/lab/storage/hermes/data:/opt/data nousresearch/hermes-agent:<version> true
+```
+
+The second run should log `dependency environment: rebuilt`, and later starts log `current`.
+
 ## hermes-media.patch
 
 Lets an agent send files from its Modal sandbox to the chat. Upstream only fetches files for backends that declare a remote home folder, and Modal doesn't, so a `MEDIA:/root/...` path would never arrive. The patch declares it and picks the sandbox of the conversation that asked for the file.
