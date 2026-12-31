@@ -18,7 +18,7 @@ services:
       resources:
         limits:
           cpus: '1.0'
-          memory: 256M
+          memory: 128M
 
 networks:
   lab:
