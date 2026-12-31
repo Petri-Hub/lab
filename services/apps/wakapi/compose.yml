@@ -23,7 +23,7 @@ services:
       resources:
         limits:
           cpus: '0.5'
-          memory: 384M
+          memory: 256M
 
   wakapi-pepper:
     build:

@@ -2,6 +2,8 @@ services:
   restic-satisfactory:
     image: restic/restic:latest
     container_name: restic-satisfactory
+    profiles:
+      - satisfactory
     restart: unless-stopped
     entrypoint: /bin/sh
     command: '-c "tail -f /dev/null"'
