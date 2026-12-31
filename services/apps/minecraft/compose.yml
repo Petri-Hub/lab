@@ -1,0 +1,34 @@
+services:
+  minecraft:
+    container_name: minecraft
+    image: itzg/minecraft-server:java8
+    restart: unless-stopped
+    tty: true
+    stdin_open: true
+    ports:
+      - '${MINECRAFT_GAME_PORT}:25565/tcp'
+    volumes:
+      - ../../../storage/minecraft:/data
+    environment:
+      - EULA=TRUE
+      - TYPE=AUTO_CURSEFORGE
+      - CF_API_KEY=${MINECRAFT_CF_API_KEY}
+      - CF_SLUG=${MINECRAFT_CF_SLUG}
+      - MEMORY=${MINECRAFT_MEMORY}
+      - USE_AIKAR_FLAGS=true
+      - TZ=${MINECRAFT_TZ}
+    networks:
+      - lab
+    deploy:
+      resources:
+        limits:
+          cpus: '4.0'
+          memory: 6G
+        reservations:
+          cpus: '1.0'
+          memory: 2G
+
+networks:
+  lab:
+    name: lab
+    external: true

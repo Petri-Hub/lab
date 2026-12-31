@@ -18,6 +18,7 @@ module "tailscale" {
     wakapi          = var.infra_wakapi_port
     ai_memory       = var.infra_ai_memory_port
     palworld        = var.infra_palworld_game_port
+    minecraft       = var.infra_minecraft_game_port
     satisfactory = {
       game      = var.infra_satisfactory_game_port
       messaging = var.infra_satisfactory_messaging_port
