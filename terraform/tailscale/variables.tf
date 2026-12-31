@@ -18,6 +18,7 @@ variable "ports" {
     wakapi          = number
     ai_memory       = number
     palworld        = number
+    minecraft       = number
     satisfactory = object({
       game      = number
       messaging = number
