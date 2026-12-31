@@ -11,7 +11,7 @@ Optimized Compose stack for **Create: Above & Beyond In Newer (`CABIN 2.1.9`, Fo
 ## Enabling Track C (Cobblemon 1.5.2)
 
 1. In `.env`, uncomment the `MINECRAFT_MODRINTH_PROJECTS` line that includes `cobblemon:vm5zUZAg`.
-2. After first boot generates `storage/minecraft/config/cobblemon/main.json`, merge `cobblemon.main.json` from this folder into it and restart the container (Cobblemon 1.5.2 does not support live config reload).
+2. After first boot generates `storage/minecraft/config/cobblemon/main.json`, merge the 2 invisible backend overrides in `cobblemon.main.json` (`pokemonSaveIntervalSeconds`, `pastureBlockUpdateTicks` — keeps wild spawning 100% vanilla) and restart the container (Cobblemon 1.5.2 does not support live config reload).
 3. Every player must drop `Cobblemon-forge-1.5.2+1.20.1.jar` into their CABIN 2.1.9 client `mods/` folder (CABIN already ships Kotlin for Forge `4.12.0`).
 
 ## Pre-generating chunks (off-hours, watch thermals)

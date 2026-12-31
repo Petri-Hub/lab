@@ -1,16 +1,4 @@
 {
-  "ticksBetweenSpawnAttempts": 40.0,
-  "pokemonPerChunk": 0.5,
-  "minimumSliceDistanceFromPlayer": 16.0,
-  "maximumSliceDistanceFromPlayer": 48.0,
-  "worldSliceDiameter": 8,
-  "worldSliceHeight": 16,
-  "maxNearbyBlocksHorizontalRange": 3,
-  "maxNearbyBlocksVerticalRange": 2,
-  "savePokemonToWorld": true,
   "pokemonSaveIntervalSeconds": 60,
-  "defaultPasturedPokemonLimit": 10,
-  "pastureMaxPerChunk": 2.0,
-  "pastureBlockUpdateTicks": 80,
-  "pastureMaxWanderDistance": 40
+  "pastureBlockUpdateTicks": 60
 }
