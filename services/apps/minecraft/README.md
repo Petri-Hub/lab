@@ -1,18 +1,17 @@
-# Minecraft Server — CABIN 2.1.9 (MC 1.20.1 Forge)
+# Minecraft Server — CABINmon (CABIN 2.1.9 + Cobblemon 1.5.2)
 
-Optimized Compose stack for **Create: Above & Beyond In Newer (`CABIN 2.1.9`, Forge `47.4.10`)** on `lab`, with an optional 1-line toggle for **Cobblemon `1.5.2`**.
+Optimized Compose stack running **CABINmon** (MC `1.20.1`, Forge `47.4.10`) on `lab`, synced from our private Packwiz modpack repository (`Petri-Hub/cabinmon`) via `PACKWIZ_URL`.
 
-## What changed vs. 1.16.5 stock
+## How it works
 
-- **Pack:** Migrated from 1.16.5 CA&B v1.3 to 1.20.1 `CABIN 2.1.9` (full 4-chapter Create endgame + Ad Astra Moon rocket, shipping ModernFix, FerriteCore, Radium Reforged, AllTheLeaks, Smooth Chunk Save, Embeddium, ImmediatelyFast, Create 6 + Flywheel 1.0.5).
-- **JVM / GC:** `itzg/minecraft-server:java17` with Lean G1GC (`INIT_MEMORY=2G`, `MAX_MEMORY=4G`, no `AlwaysPreTouch`, `G1PeriodicGCInterval=60000`, `MALLOC_ARENA_MAX=2`, `memswap_limit: 5g`, `5G` cap). Measured peak dropped from `5.60 GiB` (1.16.5 stock) to `3.41 GiB` (pure CABIN) / `4.23 GiB` (CABIN + Cobblemon).
-- **Server-only add-ons:** `ServerCore 1.5.2`, `Noisium 2.3.0`, `Chunky 1.3.146`, `spark 1.10.53-forge` (no client install required).
+- **Single source of truth (`PACKWIZ_URL`):** `itzg/minecraft-server:java17` boots with `TYPE=FORGE` and runs `packwiz-installer -s server` on every container start, installing only `both` + `server` mods (156 server JARs: CABIN 2.1.9 base + Cobblemon `1.5.2` + `ServerCore 1.5.2`, `Noisium 2.3.0`, `Chunky 1.3.146`, `spark 1.10.53`) and applying `config/cobblemon/main.json` automatically. All 26 client-only mods and resourcepacks are skipped on the server.
+- **No CurseForge API key or manual mod list needed:** `AUTO_CURSEFORGE`, `CF_API_KEY`, `MODRINTH_PROJECTS`, and local `cobblemon.main.json` are replaced by `PACKWIZ_URL`.
+- **JVM / GC:** Lean G1GC (`INIT_MEMORY=2G`, `MAX_MEMORY=4G`, no `AlwaysPreTouch`, `G1PeriodicGCInterval=60000`, `MALLOC_ARENA_MAX=2`, `memswap_limit: 5g`, `5G` cap, `cpus: '2.5'`).
 
-## Enabling Track C (Cobblemon 1.5.2)
+## Updating the server after a modpack release
 
-1. In `.env`, uncomment the `MINECRAFT_MODRINTH_PROJECTS` line that includes `cobblemon:vm5zUZAg`.
-2. After first boot generates `storage/minecraft/config/cobblemon/main.json`, merge the 2 invisible backend overrides in `cobblemon.main.json` (`pokemonSaveIntervalSeconds`, `pastureBlockUpdateTicks` — keeps wild spawning 100% vanilla) and restart the container (Cobblemon 1.5.2 does not support live config reload).
-3. Every player must drop `Cobblemon-forge-1.5.2+1.20.1.jar` into their CABIN 2.1.9 client `mods/` folder (CABIN already ships Kotlin for Forge `4.12.0`).
+1. Publish a new `cabinmon` tag/release and update your static host (`MINECRAFT_PACKWIZ_URL`).
+2. Restart the container (`docker compose restart minecraft`) — Packwiz automatically adds, updates, or removes changed mods/configs on boot.
 
 ## Pre-generating chunks (off-hours, watch thermals)
 
@@ -25,9 +24,6 @@ docker exec minecraft rcon-cli "chunky start"
 
 > Note: On the VAIO Ryzen 7 5700U host, sustained Chunky generation boosts active cores to ~98–100°C even with `cpus: '2.5'`. Pre-generate in shorter bursts (e.g. radius `1000`–`1500`) or pause with `chunky pause` if temps stay elevated.
 
-## Client FPS checklist (Petri & friends)
+## Client setup (Windows & Linux)
 
-Install **CABIN 2.1.9** (CurseForge / Prism Launcher, Java 17, `6G` heap `-XX:+UseG1GC -XX:+ParallelRefProcEnabled -XX:MaxGCPauseMillis=50`), then:
-1. Add `entityculling-forge-1.12.3-mc1.20.1.jar` (CABIN ships its config, not the jar) and optionally `BadOptimizations-3.0.3-1.20.1.jar`.
-2. **AMD Radeon GPUs (RX 6600 / Mesa RadeonSI):** set `backend = "flywheel:instancing"` in `config/flywheel-client.toml` to avoid the known AMD OpenGL crash/missing-geometry path in Flywheel's default `indirect` backend.
-3. For Track C, add `Cobblemon-forge-1.5.2+1.20.1.jar`.
+Share `cabinmon-prism.zip` from the `Petri-Hub/cabinmon` GitHub Release. Friends import the ZIP in **Prism Launcher 12** and click **Play** — Java 17 and all 178 client mods auto-sync on every launch, with `lab:27419` pre-filled in Multiplayer.

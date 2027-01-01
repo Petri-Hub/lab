@@ -11,12 +11,10 @@ services:
       - ../../../storage/minecraft:/data
     environment:
       - EULA=TRUE
-      - TYPE=AUTO_CURSEFORGE
-      - CF_API_KEY=${MINECRAFT_CF_API_KEY}
-      - CF_SLUG=${MINECRAFT_CF_SLUG:-cabin}
-      - CF_FILE_ID=${MINECRAFT_CF_FILE_ID:-10076141}
-      - MODRINTH_PROJECTS=${MINECRAFT_MODRINTH_PROJECTS:-servercore:1.5.2+1.20.1,noisium:2.3.0+mc1.20-1.20.1,chunky:1.3.146,spark:1.10.53-forge}
-      - MODRINTH_DOWNLOAD_DEPENDENCIES=none
+      - TYPE=FORGE
+      - VERSION=${MINECRAFT_VERSION:-1.20.1}
+      - FORGE_VERSION=${MINECRAFT_FORGE_VERSION:-47.4.10}
+      - PACKWIZ_URL=${MINECRAFT_PACKWIZ_URL}
       - INIT_MEMORY=${MINECRAFT_INIT_MEMORY:-2G}
       - MAX_MEMORY=${MINECRAFT_MAX_MEMORY:-4G}
       - USE_AIKAR_FLAGS=false
